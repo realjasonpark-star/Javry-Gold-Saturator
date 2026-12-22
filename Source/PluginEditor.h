@@ -22,8 +22,9 @@
     Everything live is drawn here on top of that photo:
       - dual 37-segment LED level meters (LEFT / RIGHT): -inf, -55, -50, -45,
         -40, -35, -30 ... -1, 0 dBFS with green -> yellow -> red zones,
-        instantaneous attack, 20 dB/s release and a 1.5 s peak hold (soft
-        residual glow);
+        near-instant analog attack (tau 0.3 ms), fast release (20 dB in
+        180 ms) and a 0.75 s peak hold, polled at 60 Hz with a lock-free
+        atomic transient latch (no missed peaks, no sluggish LED afterglow);
       - 6 status LEDs: 44/88, 48/96, EXT, LOCK, 20+, MAX;
       - green backlit dot-matrix LCD:
             line 1: "SAT: +X.X dB"
@@ -131,7 +132,7 @@ private:
                                                         // 13 photo ticks = 1 dB each, +6 dB at 270 deg (top)
 
     // ---- LED ballistics ---------------------------------------------------------
-    static constexpr float kLedFallTauSec    = 0.085f;   // residual afterglow
+    static constexpr float kLedFallTauSec    = 0.018f;   // residual afterglow (snappy)
     static constexpr float kPeakHoldDrawLevel = 0.92f;   // peak-hold LED brightness
 
     //==============================================================================
@@ -142,7 +143,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> satAttachment;
     std::unique_ptr<juce::ComponentBoundsConstrainer> aspectConstrainer;
 
-    // cached live state (updated at 30 Hz)
+    // cached live state (updated at 60 Hz)
     std::array<std::array<float, kNumSegs>, 2> ledLit {};
     std::array<std::array<float, kNumSegs>, 2> ledPainted {};
     std::array<float, kNumStatus> statusLit {};

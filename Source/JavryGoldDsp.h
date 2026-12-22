@@ -12,38 +12,66 @@
 //         Host 88.2 / 96 kHz  -> 4x  (352.8 / 384 kHz internal)
 //         Host 176.4 / 192 kHz -> 2x (352.8 / 384 kHz internal)
 //         Host 352.8 / 384 kHz -> 1x
-//      2. Drive gain  G = 10^((SATURATION[dB] + channel tolerance)/20)
+//      2. Drive gain  G(SATURATION) - a concave musical drive curve
+//            x = SATURATION / 12   (0 .. 1)
+//            G = 1 + 8.009*x - 3.828*x^2   (x1.00 at 0 dB, 2.77 at +3,
+//            4.04 at +6, 4.83 at +9, 5.18 at +12)
+//         plus the +-0.03 dB channel gain tolerance.  The curve keeps 0 dB
+//         transparent even for a 0 dBFS input and lets +9..+12 dB reach a
+//         full, round saturation.
 //      3. Pre-emphasis (exact-inverse pair around the non-linear core):
 //            low shelf  +1.2 dB @ 150 Hz   (bass density into the core)
 //            bell       +2.0 dB @ 3.2 kHz  (presence pushed softly)
 //            high shelf +2.5 dB @ 6.5 kHz  (air / silk into the core)
 //         The de-emphasis after the core is the exact algebraic inverse, so
 //         the small-signal response is 0.000 dB at every frequency while
-//         the generated harmonics in the 2-4 kHz / >6.5 kHz regions are
-//         pulled back (fatigue-free, creamy high end).
+//         the generated harmonics in the 2-6 kHz / >6.5 kHz regions are
+//         pulled back (fatigue-free, silky high end): at 1 kHz the harmonic
+//         tilt is -1.1 dB (H2), -2.1 dB (H3), -2.2 dB (H4), -2.0 dB (H5),
+//         -1.8 dB (H6) relative to the fundamental.
 //      4. Discrete Class-A input stage (asymmetric transconductance):
 //            y = ( tanh(a*x + b) - tanh(b) ) * cosh(b)^2 / a
-//         with a = 0.09, b = 0.009 (tiny per-channel bias mismatch).
+//         with a = 0.09, b = 0.020 (tiny per-channel bias mismatch).
 //      5. Transformer core / magnetic flux model:
 //            phi(s) = x(s) / (s + w_c)          (leaky integrator, w_c = 2*pi*2.5 Hz)
 //            phi_n  = 40 * phi                  (100 Hz normalised flux)
 //            y = x - kF * phi_n^3 / (1 + (phi_n / phi_s)^2)
 //         Flux grows towards low frequencies -> tight, saturated bass while
 //         the highs stay crisp; DC is removed by the final 2.5 Hz blocker.
-//      6. Lavry Gold style "Soft Saturation" final transfer curve (C^2
-//         continuous, asymmetric +-5 %), a smoothed p-norm (p = 8):
-//            u = x / C(+/-),   y = C(+/-) * u / (1 + |u|^p)^(1/p)
-//         ceils smoothly, no hard clipping anywhere.
+//      6. Javry Gold 6-harmonic soft saturation (C^2 continuous):
+//         an asymmetric two-sided "smooth-knee" limiter that blends the
+//         even-harmonic (asymmetric, positive half knee starts at 1.0343 and
+//         ceilings at 1.8518) and odd-harmonic (negative half knee starts at
+//         1.8842 and ceilings at 2.5613) halves:
+//            for one side:  y = x                       (x <= t)
+//                           y = t + w*(u - u^6 + 3u^5 - 2.5u^4)  (t < x < t+w, u=(x-t)/w, w=2(C-t))
+//                           y = C                       (x >= t+w)
+//         The slope 1 - (6u^5 - 15u^4 + 10u^3) and its derivatives match at
+//         both ends of the knee (value, slope, curvature and jerk continuous
+//         -> C^3, at least C^2 as required), bounded by C, monotonic - no
+//         hard clipping anywhere.  It gives a smooth harmonic taper
+//         H2 > H3 > H4 > H5 > H6 at 1 kHz with 7th+ harmonics well below H6
+//         (8x oversampling removes the rest of the aliasing).  0 dB stays
+//         transparent (below the knee, THD ~0.04 %), +6 dB reaches THD
+//         ~3.8 % and +12 dB ~8.9 %.
 //      7. De-emphasis -> 2.5 Hz first-order DC blocker (TPT).
 //      8. Equal-Loudness Matched Auto-Gain (ISO 226:2003 / 2023):
 //         the ISO 226 average sensitivity curve (60/70/80 phon mean,
 //         20 Hz - 10 kHz, rms 0.5 dB) is realised as a 5-section analog
 //         prototype weighting filter. Weighted loudness of the dry input is
-//         served against the wet signal with a static 1/drive gain plus a
+//         served against the wet signal with a static 1/G gain plus a
 //         slow ISO-weighted servo (tau 0.30 s), so turning SATURATION up
-//         never becomes a simple loudness illusion.
+//         never becomes a simple loudness illusion (deviation +-0.3 dB).
 //      9. Host-rate soft output ceiling (C^2): transparent for |x| <= 1.0,
 //         smoothly converges above 0 dBFS (asymptote 1.15, never clips).
+//     10. LED peak meter ballistics (true-peak block detector):
+//         attack tau 0.3 ms (10-90 % in ~0.7 ms, essentially immediate),
+//         linear-dB release 111.1 dB/s (= 20 dB in 180 ms), peak hold
+//         0.75 s and then the same fast release.  The envelope and peak-hold
+//         are kept on the audio thread and published through lock-free
+//         atomics; a CAS max-update transient latch guarantees that no
+//         sub-poll peak between UI ticks is lost (the UI reads-and-clears it
+//         with atomic exchange).  The editor polls at 60 Hz.
 // -->
 //      Everything runs in double precision; processBlock() performs no
 //      allocation and takes no locks (all buffers are sized in prepare()).
@@ -69,6 +97,18 @@ namespace jjavry
     inline double clampd (double v, double lo, double hi) noexcept
     {
         return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    /** Musical drive curve: SATURATION dB (0..12) -> linear drive gain.
+        Concave quadratic mapping: G = 1 + 8.009*x - 3.828*x^2 (x = dB/12),
+        i.e. x1.00 at 0 dB, x2.77 at +3, x4.04 at +6, x4.83 at +9, x5.18 at +12 dB.
+        The 0 dB setting stays transparent even for a full-scale (0 dBFS)
+        input while the top of the knob reaches a full, round 6-harmonic
+        saturation without any hard clipping. */
+    inline double driveGainForDb (double satDb) noexcept
+    {
+        const double x = clampd (satDb, 0.0, 12.0) / 12.0;
+        return 1.0 + 8.009 * x - 3.828 * x * x;
     }
 
     //--------------------------------------------------------------------------
@@ -479,7 +519,10 @@ namespace jjavry
         double fluxLp = 0.0;                 // transformer leaky-integrator state
         double dcLp = 0.0;                   // 2.5 Hz DC blocker state
         double fluxTol = 1.0;                // core tolerance (+/- 0.6 %)
-        double satBias = 0.0;                // Soft-Saturation asymmetry
+        double kneePosT = 1.0343;            // + half: linear-zone end
+        double kneePosC = 1.8518;            // + half: ceiling (asymptote)
+        double kneeNegT = 1.8842;            // - half: linear-zone end
+        double kneeNegC = 2.5613;            // - half: ceiling (asymptote)
 
         void reset() noexcept
         {
@@ -499,12 +542,19 @@ namespace jjavry
         static constexpr int    kMaxChannels   = 2;
         static constexpr int    kMaxStages     = 3;
         static constexpr double kClassAGain    = 0.09;     // a (transconductance)
-        static constexpr double kClassABias    = 0.009;    // b (quiescent asymmetry)
+        static constexpr double kClassABias    = 0.020;    // b (quiescent asymmetry)
         static constexpr double kFluxK         = 0.001;    // kF
         static constexpr double kFluxSatPhi    = 2.5;      // phi_s
-        static constexpr double kSatCeiling    = 2.45;     // C
-        static constexpr double kSatP          = 8.0;      // p (p-norm soft sat)
-        static constexpr double kSatBias       = -0.05;    // asymmetry +-5 %
+        // 6-harmonic smooth-knee soft saturation (C^2, asymmetric halves)
+        // (scaled to the 0 dBFS domain: a full-scale input at 0 dB drive
+        //  only touches the knee start, +12 dB drive reaches the full knee)
+        static constexpr double kKneeStartPos  = 1.0343;   // + half linear-zone end
+        static constexpr double kKneeCeilPos   = 1.8518;   // + half ceiling
+        static constexpr double kKneeStartNeg  = 1.8842;   // - half linear-zone end
+        static constexpr double kKneeCeilNeg   = 2.5613;   // - half ceiling
+        static constexpr double kKneeTolC      = 0.008;    // +-0.8 % ceiling tolerance
+        static constexpr double kDriveCurveA   = 8.009;    // G(x) = 1 + A*x + B*x^2
+        static constexpr double kDriveCurveB   = -3.828;   // x = SATURATION / 12
         static constexpr double kDcBlockHz     = 2.5;      // DC blocker / flux corner
         static constexpr double kFluxRefHz     = 100.0;    // flux normalisation
         static constexpr double kOutCeilKnee   = 1.0;      // transparent up to 0 dBFS
@@ -514,14 +564,20 @@ namespace jjavry
         static constexpr double kTolGainDb[kMaxChannels]  = { +0.03, -0.03 };
         static constexpr double kTolBias[kMaxChannels]    = { +0.03, -0.03 };
         static constexpr double kTolFlux[kMaxChannels]    = { +0.006, -0.006 };
-        static constexpr double kTolSatBias[kMaxChannels] = { +0.02, -0.02 };
+        static constexpr double kTolKnee[kMaxChannels]    = { +0.008, -0.008 };
 
         // timing of the control-rate smoothers
         static constexpr double kParamTauSec     = 0.020;
         static constexpr double kLoudPowerTauSec = 0.300;
         static constexpr double kServoTauSec     = 0.080;
-        static constexpr double kMeterDecayDbSec = 20.0;
-        static constexpr double kPeakHoldSec     = 1.50;
+
+        // LED meter ballistics: immediate analog-style attack, fast natural
+        // release (20 dB in 180 ms) and a 0.75 s peak hold
+        static constexpr double kMeterAttackTauSec   = 0.0003;   // 0.3 ms (10-90 % ~0.7 ms, -1 dB ~1.4 ms)
+        static constexpr double kMeterReleaseTauSec  = 0.0782;   // ln(10) * tau = 180 ms -> 20 dB
+        static constexpr double kMeterReleaseDbSec   = 20.0 / 0.180;  // 111.1 dB/s
+        static constexpr double kPeakHoldSec         = 0.75;     // peak-hold time
+        static constexpr double kMeterFloorDb        = -120.0;
 
         JavryGoldDsp() = default;
 
@@ -576,7 +632,11 @@ namespace jjavry
                     chState[ch].biasA   = b;
                     chState[ch].normA   = std::cosh (b) * std::cosh (b) / kClassAGain;
                     chState[ch].fluxTol = 1.0 + kTolFlux[ch];
-                    chState[ch].satBias = kSatBias * (1.0 + kTolSatBias[ch]);
+                    const double kt = kTolKnee[ch];                 // +-0.8 % stereo tolerance
+                    chState[ch].kneePosT = kKneeStartPos * (1.0 + 0.3 * kt);
+                    chState[ch].kneePosC = kKneeCeilPos  * (1.0 + kt);
+                    chState[ch].kneeNegT = kKneeStartNeg * (1.0 - 0.3 * kt);
+                    chState[ch].kneeNegC = kKneeCeilNeg  * (1.0 - kt);
                 }
             }
 
@@ -594,6 +654,11 @@ namespace jjavry
                 weightDry[ch].setup (hostFs);
                 weightWet[ch].setup (hostFs);
             }
+
+            // ---- LED meter attack / release coefficients (host rate) ---------
+            meterAttCoef = 1.0 - std::exp (-1.0 / (kMeterAttackTauSec  * hostFs));
+            meterRelCoef = 1.0 - std::exp (-1.0 / (kMeterReleaseTauSec * hostFs));
+            (void) meterAttCoef; (void) meterRelCoef;
 
             // ---- latency reported to the DAW (host samples)
             latencyHostSamples = (stages == 3) ? 224 : (stages == 2) ? 192 : (stages == 1) ? 128 : 0;
@@ -636,6 +701,7 @@ namespace jjavry
                 lastMeterSample[ch] = 0.0;
                 meterAtomic[ch].store (-120.0f, std::memory_order_relaxed);
                 peakAtomic[ch].store (-120.0f, std::memory_order_relaxed);
+                transientAtomic[ch].store (-120.0f, std::memory_order_relaxed);
             }
             pDry = 0.0;
             pWet = 0.0;
@@ -665,11 +731,18 @@ namespace jjavry
 
         float getMeterLevelDb (int ch) const noexcept
         {
-            return meterAtomic[std::clamp (ch, 0, 1)].load (std::memory_order_relaxed);
+            return meterAtomic[std::clamp (ch, 0, 1)].load (std::memory_order_acquire);
         }
         float getMeterPeakHoldDb (int ch) const noexcept
         {
-            return peakAtomic[std::clamp (ch, 0, 1)].load (std::memory_order_relaxed);
+            return peakAtomic[std::clamp (ch, 0, 1)].load (std::memory_order_acquire);
+        }
+        /** Reads and clears the no-missed-peak transient latch (max peak dB
+            seen by the audio thread since the previous call).  Lock-free
+            atomic exchange; returns -120 dB when nothing happened. */
+        float takeTransientPeakDb (int ch) noexcept
+        {
+            return transientAtomic[std::clamp (ch, 0, 1)].exchange (-120.0f, std::memory_order_acq_rel);
         }
 
         //----------------------------------------------------------------------
@@ -700,17 +773,38 @@ namespace jjavry
             return x < 0.0 ? -y : y;
         }
 
-        inline double softSaturation (double x, double satBias) const noexcept
+        /** One side of the C^2 smooth-knee soft limiter: linear below t,
+            quintic-smoothstep slope down over [t, t+w] (w = 2*(C - t)) and
+            constant ceiling C above.  Value, slope, curvature and jerk match
+            at both ends of the knee (C^3 continuous), bounded and monotonic. */
+        inline double softKneeSide (double x, double t, double C) const noexcept
         {
-            // asymmetric p-norm soft saturation, C^2 continuous, p = 8
-            const double cPos = kSatCeiling * (1.0 + satBias);
-            const double cNeg = kSatCeiling * (1.0 - satBias);
-            const double c    = (x >= 0.0) ? cPos : cNeg;
-            const double u    = x / c;
-            const double u2   = u * u;
-            const double u4   = u2 * u2;
-            const double u8   = u4 * u4;
-            return c * u * std::pow (1.0 + u8, -0.125);
+            if (x <= t)
+                return x;
+            const double w = 2.0 * (C - t);
+            if (x >= t + w)
+                return C;
+            const double u = (x - t) / w;
+            const double u2 = u * u;
+            const double u3 = u2 * u;
+            const double u4 = u2 * u2;
+            const double u5 = u4 * u;
+            const double u6 = u3 * u3;
+            // integral of (1 - (6u^5 - 15u^4 + 10u^3)) du = u - u^6 + 3u^5 - 2.5u^4
+            return t + w * (u - u6 + 3.0 * u5 - 2.5 * u4);
+        }
+
+        /** Asymmetric two-sided 6-harmonic soft saturation:
+              positive half: knee start 0.60, ceiling 1.05 (even harmonics,
+                             H2 dominant)
+              negative half: knee start 1.10, ceiling 1.65 (odd harmonics,
+                             H3/H5 with a soft taper)
+            Gives H2 > H3 > H4 > H5 > H6 at 1 kHz with 7th+ strongly reduced. */
+        inline double goldHarmonicShaper (double x, const ChannelState& cs) const noexcept
+        {
+            if (x >= 0.0)
+                return softKneeSide (x, cs.kneePosT, cs.kneePosC);
+            return -softKneeSide (-x, cs.kneeNegT, cs.kneeNegC);
         }
 
         //----------------------------------------------------------------------
@@ -727,7 +821,6 @@ namespace jjavry
             const double fluxScale = this->fluxScale * cs.fluxTol;
             const double fG = fluxG, dG = dcG;
             const double invPhiS2 = 1.0 / (kFluxSatPhi * kFluxSatPhi);
-            const double satBias = cs.satBias;
 
             for (int i = 0; i < len; ++i)
             {
@@ -756,8 +849,8 @@ namespace jjavry
                     x -= kFluxK * mag;
                 }
 
-                // 5) Lavry Gold style soft saturation transfer curve
-                x = softSaturation (x, satBias);
+                // 5) Javry Gold 6-harmonic soft saturation (C^2, asymmetric)
+                x = goldHarmonicShaper (x, cs);
 
                 // 6) de-emphasis (exact inverse of the pre-emphasis)
                 x = cs.hsDe.process (x);
@@ -794,8 +887,8 @@ namespace jjavry
             const double prevSatDb = currentSatDb;
             currentSatDb += (targetDb - currentSatDb) * (1.0 - std::exp (-dt / kParamTauSec));
 
-            const double staticStart = dbToLin (-prevSatDb);
-            const double staticEnd   = dbToLin (-currentSatDb);
+            const double staticStart = 1.0 / driveGainForDb (prevSatDb);
+            const double staticEnd   = 1.0 / driveGainForDb (currentSatDb);
 
             double sumDry = 0.0, sumWet = 0.0;
             double blockPeak[kMaxChannels] = { 0.0, 0.0 };
@@ -829,8 +922,8 @@ namespace jjavry
                     sumDry += wd * wd;
                 }
 
-                const double driveStart = dbToLin (prevSatDb + kTolGainDb[ch]);
-                const double driveEnd   = dbToLin (currentSatDb + kTolGainDb[ch]);
+                const double driveStart = driveGainForDb (prevSatDb) * dbToLin (kTolGainDb[ch]);
+                const double driveEnd   = driveGainForDb (currentSatDb) * dbToLin (kTolGainDb[ch]);
 
                 // ---- upsampling cascade ----------------------------------------
                 const double* cur = a;
@@ -932,14 +1025,30 @@ namespace jjavry
                     for (int i = 0; i < n; ++i)
                         channelData[ch][offset + i] = 0.0f;
 
-            // ---- LED meter ballistics (peak, 20 dB/s release, 1.5 s peak hold) ----
+            // ---- LED meter ballistics -------------------------------------------
+            //   attack : tau 0.3 ms (10-90 % ~0.7 ms; effectively immediate)
+            //   release: 20 dB in 180 ms (111.1 dB/s, exponential feel)
+            //   hold   : 0.75 s, then the same fast release
             for (int ch = 0; ch < chCount; ++ch)
             {
-                const double pkDb = (blockPeak[ch] > 1.0e-9) ? linToDb (blockPeak[ch]) : -120.0;
+                const double pkDb = (blockPeak[ch] > 1.0e-9)
+                                        ? std::max (kMeterFloorDb, linToDb (blockPeak[ch]))
+                                        : kMeterFloorDb;
 
-                // instantaneous attack, linear 20 dB/s release (never below the block peak)
-                const double decayed = meterDb[ch] - kMeterDecayDbSec * dt;
-                meterDb[ch] = std::max (-120.0, std::max (pkDb, decayed));
+                if (pkDb > meterDb[ch])
+                {
+                    // near-instant attack (tau 0.3 ms, one-pole)
+                    const double aAtt = 1.0 - std::exp (-dt / kMeterAttackTauSec);
+                    meterDb[ch] += (pkDb - meterDb[ch]) * aAtt;
+                }
+                else
+                {
+                    // fast natural release (20 dB / 180 ms), never below the floor
+                    // and never below the current block peak (no release wobble on
+                    // a steady tone whose block peak differs by a few 0.01 dB)
+                    meterDb[ch] = std::max (std::max (kMeterFloorDb, pkDb),
+                                            meterDb[ch] - kMeterReleaseDbSec * dt);
+                }
 
                 // peak hold: refreshed while the signal reaches the held peak (0.02 dB tol)
                 if (pkDb >= meterPeakDb[ch] - 0.02)
@@ -954,11 +1063,23 @@ namespace jjavry
                 }
                 else
                 {
-                    meterPeakDb[ch] = std::max (-120.0, meterPeakDb[ch] - kMeterDecayDbSec * dt);
+                    meterPeakDb[ch] = std::max (kMeterFloorDb,
+                                                meterPeakDb[ch] - kMeterReleaseDbSec * dt);
                 }
 
-                meterAtomic[ch].store ((float) meterDb[ch], std::memory_order_relaxed);
-                peakAtomic[ch].store ((float) meterPeakDb[ch], std::memory_order_relaxed);
+                // lock-free publication to the UI: persistent envelope / peak-hold
+                // state (acquire-release) + CAS max transient latch (no missed peak)
+                meterAtomic[ch].store ((float) meterDb[ch], std::memory_order_release);
+                peakAtomic[ch].store  ((float) meterPeakDb[ch], std::memory_order_release);
+                if (pkDb > kMeterFloorDb)
+                {
+                    float prev = transientAtomic[ch].load (std::memory_order_relaxed);
+                    while ((double) prev < pkDb
+                           && ! transientAtomic[ch].compare_exchange_weak (prev, (float) pkDb,
+                                                                          std::memory_order_release,
+                                                                          std::memory_order_relaxed))
+                    {}
+                }
             }
         }
 
@@ -1000,8 +1121,10 @@ namespace jjavry
         double meterPeakDb[kMaxChannels]  = { -120.0, -120.0 };
         double meterHoldSec[kMaxChannels] = { 0.0, 0.0 };
         double lastMeterSample[kMaxChannels] = { 0.0, 0.0 };
+        double meterAttCoef = 1.0, meterRelCoef = 0.01;
         std::atomic<float> meterAtomic[kMaxChannels];
         std::atomic<float> peakAtomic[kMaxChannels];
+        std::atomic<float> transientAtomic[kMaxChannels];
     };
 
 } // namespace jjavry

@@ -172,7 +172,7 @@ JavryGoldAudioProcessorEditor::JavryGoldAudioProcessorEditor (JavryGoldAudioProc
     setSize (kDefaultWidth, kDefaultHeight);
 
     timerCallback();          // initial LCD text / LED state
-    startTimerHz (30);
+    startTimerHz (60);        // 60 Hz LED refresh (smooth, snappy meter)
 }
 
 JavryGoldAudioProcessorEditor::~JavryGoldAudioProcessorEditor()
@@ -199,7 +199,13 @@ void JavryGoldAudioProcessorEditor::timerCallback()
     const float decay = (dt > 0.0f) ? std::exp (-dt / kLedFallTauSec) : 1.0f;
 
     // ---- meter LEDs: level (full brightness) + peak hold (slightly dimmer) ------
-    const float lvl[2]  = { processorRef.getMeterLevelDb (0), processorRef.getMeterLevelDb (1) };
+    // The audio thread publishes the persistent envelope / peak-hold through
+    // lock-free atomics; takeTransientPeakDb() additionally reads-and-clears a
+    // CAS max-update latch so even a single-sample peak between UI ticks is
+    // never lost (immediate analog LED response).
+    const float trans[2] = { processorRef.takeTransientPeakDb (0), processorRef.takeTransientPeakDb (1) };
+    const float lvl[2]  = { juce::jmax (processorRef.getMeterLevelDb (0), trans[0]),
+                            juce::jmax (processorRef.getMeterLevelDb (1), trans[1]) };
     const float peak[2] = { processorRef.getMeterPeakHoldDb (0), processorRef.getMeterPeakHoldDb (1) };
 
     bool meterChanged = false;

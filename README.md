@@ -1,14 +1,14 @@
 # Javry Gold Saturator (VST3)
 
-> **Master Analog Saturation Converter** · Discrete Class-A + Transformer Flux + Lavry Gold style Soft Saturation
+> **Master Analog Saturation** · Discrete Class-A + Transformer Flux + Javry Gold 6-Harmonic Soft Saturation
 > 8x half-band FIR oversampling · ISO 226 equal-loudness auto-gain · 1U brushed-gold rack UI
 > Windows x64 VST3 / Standalone · JUCE 8.0.4 · C++20
 
-재선님의 네 번째 VST3 플러그인 **Javry Gold Saturator**입니다.
+재선님의 VST3 플러그인 **Javry Gold Saturator** (6차 배음·빠른 LED·문구 수정 빌드)입니다.
 Lavry Gold AD122-96 MX 1U 랙 전면 패널 사진을 1:1 오마주한 **브러시드 아노다이징 골드** 패널에,
 오른쪽에 **SATURATION 노브 단 1개(0.0 ~ +12.0 dB)**, 왼쪽에 **37단계 듀얼 LED 레벨 미터(LEFT/RIGHT)**,
 가운데에 **상태 LED 6개**와 **녹색 백라이트 도트매트릭스 LCD**를 배치했습니다.
-DSP는 64-bit `double` 회로 수식 모델 + 8x 오버샘플링 + ISO 226 등청감 보정 오토 게인으로 설계했습니다.
+DSP는 64-bit `double` 회로 수식 모델 + 8x 오버샘플링 + H2~H6 6차 배음 소프트 새추레이션 + ISO 226 등청감 보정 오토 게인으로 설계했습니다.
 
 ---
 
@@ -20,32 +20,41 @@ DSP는 64-bit `double` 회로 수식 모델 + 8x 오버샘플링 + ISO 226 등�
 | 제조사 / 브랜드 | `JasonPark Audio` / `Javry Audio` |
 | 플러그인 코드 | `Jgsa` (제조사 코드 `Jprk`, `com.jasonparkaudio.javrygoldsaturator`) |
 | 포맷 | VST3 / Standalone (Windows x64), Stereo In/Out (Mono In/Out 지원) |
-| 버전 | 1.0.0 |
+| 버전 | 1.0.0 (6차 개정: 6-harmonic saturation · fast LED ballistics · panel copy) |
 | 컨트롤 | **SATURATION 노브 1개** (`saturationDb`, 0.0 ~ +12.0 dB, 0.1 dB 스텝, 기본 0.0) |
 | 내부 처리 | **64-bit `double`** 전 구간 · 8x/4x/2x/1x 자동 오버샘플링 (내부 레이트 항상 ~352.8–384 kHz) |
 | 레이턴시 | 8x: **224 샘플** (44.1k 5.08 ms / 48k 4.67 ms) · 4x: 192 (2.18 / 2.00 ms) · 2x: 128 (0.73 / 0.67 ms) · 1x: 0 |
-| 안티에일리어싱 | 하프밴드 FIR 257탭 · Kaiser β=10.5 · 스톱밴드 ≤ −107.5 dB · 측정 폴드백 억제 107–121 dB |
-| 검증 | C++ DSP 테스트 **129 / 129 통과** (Zig Clang 22, JUCE 헤더 컴파일 오류 0 · 경고 0) |
-| 상태 | 소스·UI 프리뷰 완성. **GitHub 푸시·빌드는 승인 후 진행** |
+| 안티에일리어싱 | 하프밴드 FIR 257탭 · Kaiser β=10.5 · 스톱밴드 ≤ −107.5 dB · 측정 폴드백 억제 **102.8–121.0 dB** |
+| 검증 | C++ DSP 테스트 **151 / 151 통과** (Zig Clang 22, JUCE 헤더 컴파일 오류 0 · 경고 0) |
+| 상태 | 6차 개정 완료 · GitHub `main` 푸시 → Actions Windows VST3 빌드 |
 
 ---
 
 ## 2. UI 구성 (디자인 그리드 2048 × 256, 실사 골드 1U 전면 패널 사진 기반)
 
 배경(`Resources/panel_bg.png`, 2048×256 RGB)은 골드 1U 전면 패널 **실사 사진**을 리터칭한 것입니다.
-브러시드 골드 질감·랙 이어/장착 슬롯·육각 나사·`MASTER ANALOG SATURATION CONVERTER` / `GOLD SATURATOR` /
+브러시드 골드 질감·랙 이어/장착 슬롯·육각 나사·`MASTER ANALOG SATURATION` / `FeelGhood Music` /
 `Jasonpark` 스크립트 로고·인쇄 문구는 그대로 살리고, **실시간 요소 자리만 비워** 두었습니다 —
 꺼진 LED 홈 37×2 + 상태 LED 6개, 깨끗한 녹색 백라이트 LCD, 포인터 없는 블랙 메탈 노브 캡.
 에디터는 창 크기를 바꿔도 2048:256 비율이 고정됩니다(기본 1536×192, 범위 1024–3072 폭).
 사진 리터칭 내역: 중복 `-45` 눈금 → `-40`, 중복 `-23`·누락 `-20` 정리(`-23, -22, -21, -20, -19`),
 상태 LED 라벨 `44864` → `44/88`, 노브 라벨 `+2`/`+8` → `+3`/`+9`(해당 1 dB 눈금 위치로 이동),
-우측 골드 패널의 스파클 워터마크 제거.
+우측 골드 패널의 스파클 워터마크 제거, **6차: 왼쪽 헤더 `MASTER ANALOG SATURATION CONVERTER` →
+`MASTER ANALOG SATURATION` (`CONVERTER` 제거, 행 기준 브러시드 골드 질감으로 메움)**,
+**LCD 위 `GOLD SATURATOR` → `FeelGhood Music` (원본과 같은 진한 다크 브라운 엥그레이브 인쇄로 렌더)**.
+기존 에디터 좌표(2048×256)는 변경하지 않았습니다.
 
 ### 왼쪽 — 듀얼 LED 레벨 미터 (LEFT / RIGHT)
 - 사진과 동일한 37단계 눈금: `-∞, -55, -50, -45, -40, -35, -30, -29, -28, … -2, -1, 0`
   (초록 `-∞ ~ -11` · 노랑 `-10 ~ -7` · 빨강 `-6 ~ 0 dBFS`)
-- `0 dBFS = 0.00 dB` 기준 (실효 피크 보간으로 ±0.03 dB 정확도), 어택 즉시 · 릴리즈 20 dB/s ·
-  **1.5초 피크 홀드**(약간 낮은 밝기) · 꺼질 때 85 ms 잔광
+- `0 dBFS = 0.00 dB` 기준 (실효 피크 보간으로 ±0.05 dB 정확도)
+- **빠른 아날로그 피크 LED 발라스틱스 (6차 개선)**
+  - **어택**: τ 0.3 ms (10–90 % 약 0.7 ms, −1 dB 도달 1.33 ms) — 사실상 즉각
+  - **릴리스**: 111.1 dB/s · **20 dB 하강 180 ms** (기존 20 dB/s = 1.0 s 대비 5.5배 빠름)
+  - **피크 홀드**: 0.75 s 유지 후 같은 빠른 속도로 하강 (기존 1.5 s → 0.75 s)
+  - **잔광**: 18 ms (기존 85 ms) · **UI 타이머 60 Hz** (기존 30 Hz)
+  - 오디오 스레드 → UI: 락프리 `std::atomic` (acquire/release) + **CAS max transient latch**
+    (`takeTransientPeakDb()`가 `atomic exchange`로 읽고 비움) → UI 틱 사이의 1샘플 피크도 누락 없음
 - 왼쪽 `GAIN` 트림 포인트 2개와 `LEFT`/`RIGHT` 브래킷은 사진과 같은 장식 인쇄
 
 ### 가운데 — 상태 LED 컬럼 (6개)
@@ -71,67 +80,107 @@ DSP는 64-bit `double` 회로 수식 모델 + 8x 오버샘플링 + ISO 226 등�
 
 ---
 
-## 3. DSP 설계 (White-box 회로 수식 모델 + 등청감)
+## 3. DSP 설계 (White-box 회로 수식 모델 + 6차 배음 + 등청감)
 
 신호 경로 (`Source/JavryGoldDsp.h`, 전 구간 `double`):
 
 1. **오버샘플링 (Linear-Phase Half-band FIR, 257탭, Kaiser β=10.5, 컷오프 0.25 cyc)**
    - 호스트 44.1 / 48 kHz → **8x** (352.8 / 384 kHz) · 88.2 / 96 kHz → **4x** · 176.4 / 192 kHz → **2x** · 352.8 / 384 kHz → **1x**
-   - 통과대역 리플 0.00003 dB (0–0.227 cyc), 0.273 cyc 이상 스톱밴드 **−109 dB**
+   - 통과대역 리플 0.00003 dB (0–0.227 cyc), 0.273 cyc 이상 스톱밴드 **−107.5 dB**
    - 업/다운 각 단이 64/32/16 호스트 샘플 지연 → 총 레이턴시 **224 / 192 / 128 / 0 샘플**, `setLatencySamples()`로 정확히 보고
-2. **드라이브 게인** `G = 10^((SATURATION dB + 채널 공차)/20)`
+2. **드라이브 게인 (6차 재설계)** — 오목한 음악적 드라이브 커브
+   - `x = SATURATION / 12 (0..1)`, `G = 1 + 8.009·x − 3.828·x²` + 채널 게인 공차 ±0.03 dB
+   - `0 dB → ×1.00`, `+3 → ×2.76`, `+6 → ×4.05`, `+9 → ×4.85`, `+12 → ×5.18`
+   - 0 dB에서는 0 dBFS 입력도 니( knee) 시작에 살짝 닿는 정도로 투명, +9~+12 dB에서 완전하고 풍성한 포화
 3. **프리엠퍼시스 / 디엠퍼시스 (정확한 대수적 역필터 쌍)**
    - LOW SHELF **+1.2 dB @ 150 Hz** · BELL **+2.0 dB @ 3.2 kHz (Q 0.9)** · HIGH SHELF **+2.5 dB @ 6.5 kHz**
-   - 코어 뒤의 디엠퍼시스가 정확한 역전달함수 → **소신호는 전 주파수 0.000 dB**, 새추레이션으로 생긴 2~4 kHz / 6.5 kHz 이상 배음은 되돌려져 유리처럼 매끄럽고 귀가 편안함
+   - 코어 뒤의 디엠퍼시스가 정확한 역전달함수 → **소신호는 전 주파수 0.000 dB**
+   - 1 kHz 기준 배음 틸트: H2 −1.1 dB · H3 −2.1 dB · H4 −2.2 dB · H5 −2.0 dB · H6 −1.8 dB →
+     2~6 kHz의 H4~H6이 쏘지 않고 실키하고 따뜻하게 들림
 4. **Discrete Class-A 입력단 (비대칭 트랜스컨덕턴스)**
-   - `y = (tanh(a·x + b) − tanh(b)) · cosh²(b)/a`, `a = 0.09`, `b = 0.009` (채널별 ±3% 바이어스 공차)
-   - 0 dB에서도 짝수(2차) 중심의 미세한 따뜻함, 드라이브와 함께 매끄럽게 증가
+   - `y = (tanh(a·x + b) − tanh(b)) · cosh²(b)/a`, `a = 0.09`, `b = 0.020` (채널별 ±3% 바이어스 공차)
+   - 0 dB에서도 짝수(2차) 중심의 미세한 따뜻함(THD 0.045 % @ −6 dBFS), 드라이브와 함께 매끄럽게 증가
 5. **Transformer Core / Magnetic Flux 모델**
    - `φ(s) = x(s)/(s + ωc)` (ωc = 2π·2.5 Hz 누설 적분기) → 100 Hz 기준 자속 정규화 `φₙ = 40·φ`
    - `y = x − kF · φₙ³ / (1 + (φₙ/φs)²)`, `kF = 0.001`, `φs = 2.5`
    - 저역으로 갈수록 자속이 커져 **저역이 단단하게 눌리고(밀도)** 고역은 맑게 유지
-6. **Lavry Gold "Soft Saturation" 최종 전달 곡선 (C² 연속, 비대칭 ±5%)**
-   - `u = x / C±`, `y = C± · u / (1 + |u|⁸)^(1/8)`, `C = 2.45`
-   - 0 dBFS 직전에서 하드 클리핑 없이 테이프처럼 매끄럽게 수렴, +12 dB에서도 파쇄음 없는 크리미한 압축
-7. **2.5 Hz 1차 DC 블로커 (TPT 하이패스)** — 비대칭 회로의 DC 성분 제거 (20 Hz 손실 −0.067 dB는 오토 게인이 보정)
+6. **Javry Gold 6-Harmonic Soft Saturation (C² 이상 연속, 6차 개정 핵심)**
+   - 비대칭(짝수 배음 H2·H4·H6) + 대칭 소프트 클리핑(홀수 배음 H3·H5)을 겸비한 **양방향 스무드 니 리미터**:
+     ```
+     한쪽(side):  y = x                              (x ≤ t, 선형 구간)
+                  y = t + w·(u − u⁶ + 3u⁵ − 2.5u⁴)    (t < x < t+w, u = (x−t)/w, w = 2(C−t))
+                  y = C                              (x ≥ t+w, 천장)
+     ```
+     - `+` 반(side): knee start **t₊ = 1.0343**, ceiling **C₊ = 1.8518** → 짝수 배음(H2 우세) 담당
+     - `−` 반(side): knee start **t₋ = 1.8842**, ceiling **C₋ = 2.5613** → 홀수 배음(H3·H5) 담당
+     - 미분(기울기) `1 − (6u⁵ − 15u⁴ + 10u³)`이 니 양 끝에서 값·기울기·곡률·저크까지 연속(**C³**,
+       요구 조건 C² 이상 충족), 유계(≤ C)·단조 증가 — 하드 클리핑 전혀 없음
+     - 채널별 천장 공차 ±0.8 % (스테레오 미세 오차)
+   - 1 kHz 사인파에서 **H2 > H3 > H4 > H5 > H6** 로 부드럽게 테이퍼링, 7차 이상(H7·H8)은 H6 아래로 억제
+   - 0 dB: THD 0.045 %(투명) · +6 dB: THD 3.84 %(따뜻한 밀도) · +9 dB: 7.51 % · +12 dB: 8.89 %(풍성한 포화)
+   - 8x 오버샘플링이 고차 배음 에일리어싱을 추가로 제거(15 kHz 15k+drive 폴드백 ≤ −119.6 dBc)
+7. **2.5 Hz 1차 DC 블로커 (TPT 하이패스)** — 비대칭 회로의 DC 성분 제거
 8. **ISO 226:2003 등청감 보정 오토 게인 (Equal-Loudness Matched Auto-Gain)**
    - ISO 226 60/70/80 phon 평균 감도 곡선(1 kHz = 0 dB, 20 Hz–10 kHz)을 **6단 RBJ 필터**로 구현
-     (29개 1/3 옥타브 밴드 기준 rms **0.41 dB** @44.1/48k, 최대 0.8 dB)
+     (29개 1/3 옥타브 밴드 기준 rms **0.40 dB** @44.1/48k, 최대 0.81 dB)
    - 드라이브의 정적 1/G 보상 + ISO 226 가중 음량을 건조 입력과 맞추는 느린 서보 (τ 0.30 s)
-   - 노브를 올려도 단순히 커져서 좋게 들리는 착시 없이 **지각 음량이 일정** (측정 편차 ±0.03 dB)
+   - 노브를 0→+12 dB로 올려도 **지각 음량이 일정** (100 Hz / 1 kHz / 4 kHz / 8 kHz × 0/3/6/9/12 dB 편차 **+0.03~+0.04 dB**, 기준 ±0.3 dB)
 9. **스테레오 컴포넌트 오차 (Stereo Tolerance)**
-   - L/R 게인 **+0.03 / −0.03 dB**, 바이어스 ±3%, 코어 ±0.6%, 소프트 새추레이션 비대칭 ±2% — 마스터링 정밀도를 해치지 않는 미세한 입체감
+   - L/R 게인 **+0.03 / −0.03 dB**, 바이어스 ±3%, 코어 ±0.6%, 새추레이션 천장 ±0.8% — 미세한 입체감
 10. **호스트 레이트 소프트 출력 천장 (C²)** — |x| ≤ 1.0 완전 투명, 0 dBFS 초과분은 점근 1.15로 매끄럽게 수렴 (하드 클리핑 0건)
+11. **LED 피크 미터 발라스틱스 (6차 재설계)**
+    - 어택 τ 0.3 ms · 릴리스 111.1 dB/s(20 dB / 180 ms) · 피크 홀드 0.75 s 후 같은 속도로 하강
+    - 실효 피크(포물선 크레스트 보간) + 바닥 −120 dBFS · 락프리 atomic + CAS max transient latch(exchange)
 
 **실시간 안전성**: `processBlock` 내 메모리 할당 0 · 락 0 (prepare에서 모든 버퍼 선할당) · `ScopedNoDenormals` · NaN/Inf 입력 방어 · 파라미터 20 ms 스무딩.
 
-**CPU 부하** (Zig Clang -O2, 싱글코어, 5초 스테레오 노이즈 기준): 44.1k 15.4% · 48k 16.9% · 96k 15.6%.
+**CPU 부하** (Zig Clang -O2, 싱글코어, 5초 스테레오 노이즈 기준): 44.1k 10.5–11.3% · 48k 11.8–11.9% · 96k 10.4–10.6%.
 
 ---
 
-## 4. 수치 검증 결과 (`tests/dsp_test.cpp`, **129 / 129 통과**)
+## 4. 수치 검증 결과 (`tests/dsp_test.cpp`, **151 / 151 통과**)
 
 ```
 zig c++ -std=c++20 -O2 -I Source tests/dsp_test.cpp -o JavryGoldDspTest && ./JavryGoldDspTest
 ```
 
+### 1 kHz @ −6 dBFS 드라이브 스윕 — THD % 및 H2~H6 dBc (기준 = 1 kHz 펀더멘털)
+
+| SAT | THD % | H2 | H3 | H4 | H5 | H6 | H7 / H8 (%) | peak |
+|---|---|---|---|---|---|---|---|---|
+| +0 dB | **0.0454** | −67.34 dBc (0.043 %) | −76.68 dBc (0.015 %) | −137.15 dBc | −148.32 dBc | −167.16 dBc | 0.000 / 0.000 | 0.503 |
+| +3 dB | **0.3323** | −52.44 dBc (0.239 %) | −53.78 dBc (0.205 %) | −62.53 dBc (0.075 %) | −64.72 dBc (0.058 %) | −67.67 dBc (0.041 %) | 0.026 / 0.014 | 0.502 |
+| +6 dB | **3.8422** | −30.59 dBc (2.956 %) | −33.60 dBc (2.089 %) | −38.97 dBc (1.126 %) | −44.57 dBc (0.591 %) | −55.04 dBc (0.177 %) | 0.016 / 0.090 | 0.509 |
+| +9 dB | **7.5113** | −24.86 dBc (5.715 %) | −26.87 dBc (4.533 %) | −36.72 dBc (1.458 %) | −40.65 dBc (0.928 %) | −49.46 dBc (0.336 %) | 0.160 / 0.293 | 0.507 |
+| +12 dB | **8.8867** | −23.78 dBc (6.473 %) | −24.70 dBc (5.823 %) | −38.38 dBc (1.205 %) | −39.71 dBc (1.034 %) | −43.07 dBc (0.702 %) | 0.248 / 0.305 | 0.502 |
+
+- THD·H2·H3 모두 드라이브에 대해 단조 증가
+- +6 / +9 / +12 dB 모두 **H2 > H3 > H4 > H5 > H6** 테이퍼링, H6 뚜렷이 존재, H7·H8 < H6
+- +0 dB THD 0.045 % (투명 + 미세한 2차 따뜻함 H2 > H3) · +6 dB 3.84 % · +12 dB 8.89 % (모두 목표 범위)
+- 0 dBFS @ +12 dB: THD 21.78 % (H2 5.08 %, H3 19.90 %), peak **0.8448** (소프트 천장 수렴, 하드 클립 0)
+
+### 나머지 항목
+
 | 항목 | 결과 |
 |---|---|
 | 하프밴드 FIR 설계 | DC 이득 1.000000, 대칭 오차 0, 통과대역 리플 0.00003 dB, 0.25 cyc −6.02 dB, 스톱밴드 **−107.5 dB** |
 | 오버샘플링 · 레이턴시 | 44.1k/48k 8x → 224 샘플 · 88.2k/96k 4x → 192 · 176.4k/192k 2x → 128 · 352.8k/384k 1x → 0, **임펄스 피크 위치 = 보고 레이턴시 정확히 일치** |
-| 0 dB 투명성 (48k) | 주파수 응답 20 Hz–20 kHz **+0.030 dB 평탄** (L 채널 공차, 편차 < 0.001 dB) · 1 kHz THD: −6 dBFS **0.0243 %** · −3 dBFS **0.0404 %** · 0 dBFS **0.0747 %** (모두 기준 이내) |
-| 드라이브 스윕 (1 kHz, −6 dBFS) | +0 dB: THD 0.024 % (H2 0.019 / H3 0.015) → +3: 0.040 % → +6: 0.074 % → +9: 0.199 % → **+12: 1.204 % (H2 0.481 / H3 1.039, H2/H3 0.463)** — THD·2차·3차 모두 단조 증가 |
-| 피크 · 클리핑 | +12 dB 출력 피크 0.498 (0 dBFS 이내) · 0 dBFS +12 dB → 피크 0.883, THD 13.9 %, NaN/Inf 0건, 하드 클리핑 0건 |
-| 에일리어싱 억제 (15 kHz + 드라이브) | 44.1k +6/+12 dB: 폴드백 3차 **−170.8 / −142.0 dBc** (OS 없음 대비 **116–117 dB** 억제) · 48k: **−164.2 / −148.4 dBc** (107–122 dB 억제) |
+| 0 dB 투명성 (48k) | 주파수 응답 20 Hz–20 kHz **+0.030 dB 평탄** (L 채널 공차) · 1 kHz THD: −6 dBFS **0.0454 %** · −3 dBFS **0.0674 %** · 0 dBFS **0.1038 %** (모두 ≤ 0.15 %) |
+| 에일리어싱 억제 (15 kHz + 드라이브) | 44.1k +6/+12 dB: 폴드백 3차 **−139.5 / −135.6 dBc** (OS 없음 대비 **118.4 / 121.0 dB** 억제) · 48k: **−140.5 / −119.6 dBc** (117.2 / 102.8 dB 억제) |
 | ISO 226 가중 필터 | 1 kHz = 0.000 dB · rms **0.40 dB** @44.1/48k (최대 0.81 dB) · rms 0.61 dB @96k |
-| 등청감 오토 게인 | 100 Hz / 1 kHz / 4 kHz / 8 kHz × +3/+6/+12 dB **가중 음량 편차 ±0.03 dB** (기준 ±0.5) · +12 dB에서 크레스트 팩터 1.414 → 1.405로 압축 |
-| DC 블로킹 (2.5 Hz) | DC 0.25 입력 1초 후 평균 **2.8e−7** · +12 dB 비대칭 포화 후 DC 오프셋 **9.1e−11** |
-| LED 미터 | 37세그먼트 표 · 0 dBFS → **+0.028 dB** · −20 dBFS → −19.97 dB · 릴리즈 20 dB/s · 1.5초 피크 홀드 후 해제 |
-| 스테레오 공차 | L−R = **+0.060 dB** (+0.03/−0.03) · 채널별 2차 배음 6.8% 차이 |
+| 등청감 오토 게인 | 100 Hz / 1 kHz / 4 kHz / 8 kHz × 0/3/6/9/12 dB 가중 음량 편차 **+0.03~+0.04 dB** (기준 ±0.3 dB) |
+| DC 블로킹 (2.5 Hz) | DC 0.25 입력 1초 후 평균 **2.8e−7** · +12 dB 비대칭 포화 후 DC 오프셋 **6.4e−10** |
+| LED 미터 교정 | 0 dBFS → 레벨 **+0.032 dB** · 피크 홀드 **+0.043 dB** · −20 dBFS → **−19.97 dB** · 세그먼트 36 점등 |
+| LED 어택 / 릴리스 | 어택 **1.33 ms** (0 dBFS 스텝 → −1 dB, 4.67 ms OS 레이턴시 보정 후; τ 0.3 ms = 10–90 % ~0.7 ms) · 릴리스 **20 dB 하강 186 ms** |
+| LED 피크 홀드 | 0.5 s 무음에서도 홀드 유지(+0.04 dB) · 0.75 s 경과 후 0.9 s 시점 −16.07 dB로 빠른 하강 |
+| 피크 누락 방지 latch | 1샘플 스파이크(0.89) → 53 ms 뒤 `takeTransientPeakDb()` **−1.09 dBFS** 반환, 다음 호출은 −120.0 dB (atomic exchange 초기화) |
+| 스테레오 공차 | L−R = **+0.060 dB** (+0.03/−0.03) · 채널별 2차 배음 3.9 % 차이 |
 | 안전성 | NaN/Inf/비정규 입력 → 유한 출력 · +6 dBFS 핫 입력 +12 dB → 피크 1.150 (천장 수렴) |
 
 **JUCE 컴파일 검증**: `PluginProcessor.cpp` / `PluginEditor.cpp`를 JUCE 8.0.4 헤더로 Zig Clang 22 `-std=c++20 -O2 -Wall -Wextra -c` 컴파일 → **오류 0 · 경고 0**.
 CMakeLists.txt도 CMake 스텁 구성·`JavryGoldDspTest` 빌드까지 검증 완료.
+
+**UI 프리뷰**: `downloads/javry_gold_saturator_ui_preview_v3.png` (4096×512, 2048×256 디자인 그리드의 2x).
 
 ---
 
@@ -143,12 +192,12 @@ Javry_Gold_Saturator/
 ├─ ci/build_windows.ps1           GitHub Actions(Windows)용 빌드·패키징 스크립트 (VS 2019/2022/2026 자동 감지)
 ├─ build_vst3.bat                 로컬 Windows 더블클릭 빌드 도우미
 ├─ .github/workflows/build-vst3.yml
-├─ Resources/panel_bg.png         골드 1U 전면 패널 실사 배경 (2048×256 RGB, 리터칭 완료)
+├─ Resources/panel_bg.png         골드 1U 전면 패널 실사 배경 (2048×256 RGB, 6차 문구 리터칭 완료)
 ├─ Source/
 │   ├─ JavryGoldDsp.h             핵심 DSP (JUCE 무관, 64-bit double, 테스트와 공유)
 │   ├─ PluginProcessor.h / .cpp   APVTS 파라미터 · 레이턴시 보고 · 상태/미터 getter
-│   └─ PluginEditor.h / .cpp      1U 골드 에디터 · 37×2 LED 미터 · 상태 LED · 도트매트릭스 LCD · 노브
-├─ tests/dsp_test.cpp             수치 검증 스위트 (129개 체크)
+│   └─ PluginEditor.h / .cpp      1U 골드 에디터 · 37×2 LED 미터(60 Hz) · 상태 LED · 도트매트릭스 LCD · 노브
+├─ tests/dsp_test.cpp             수치 검증 스위트 (151개 체크)
 └─ README.md
 ```
 
@@ -159,13 +208,12 @@ Javry_Gold_Saturator/
 ## 6. 빌드 & 설치
 
 - **GitHub Actions**: 저장소에 푸시하면 `windows-latest`에서 자동 빌드 → 아티팩트 `Javry_Gold_Saturator_VST3_Windows_x64`
-  (Pickle GitHub App 토큰에는 `workflows` 권한이 없어 `.github/workflows/build-vst3.yml` 첫 커밋은 웹에서 한 번 올려 주셔야 합니다.)
+  (Pickle GitHub App 토큰에는 `workflows` 권한이 없어 `.github/workflows/build-vst3.yml`은 웹에서 올린 커밋을 유지합니다.)
 - **로컬 Windows**: `build_vst3.bat` 더블클릭 (CMake 3.22+ & Visual Studio C++ 워크로드 필요, 첫 실행 시 JUCE 8.0.4 다운로드)
 - **설치**: 생성된 `Javry Gold Saturator.vst3` 폴더를 `C:\Program Files\Common Files\VST3\`에 복사 → DAW에서 VST3 재스캔
 - **UI 테스트만**: `cmake -B build -DJAVRY_BUILD_TESTS=ON && cmake --build build --target JavryGoldDspTest`
 
-## 7. 다음 단계 (승인 대기)
+## 7. 다음 단계
 
-1. 재선님께 **UI 프리뷰**(`downloads/javry_gold_saturator_ui_preview_v2.png`) 확인·승인
-2. 승인 후 GitHub 저장소 생성·푸시 → Actions 빌드 → `Javry_Gold_Saturator_VST3_Windows_x64.zip` 전달
-3. DAW에서 실사용 확인 (노브 0–12 dB, LED 미터, LCD 표기)
+1. 재선님께 6차 빌드(Windows x64 zip) 전달 → DAW에서 포화감·H2~H6 배음·LED 반응·문구 확인
+2. 피드백이 있으면 7차 조정
