@@ -29,7 +29,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(JUCE)
 
 # ---------------------------------------------------------------------------
-# Embedded resources (1U brushed-gold faceplate, 2048 x 186 design grid):
+# Embedded resources (1U brushed-gold faceplate, 2048 x 256 design grid):
 #   - panel_bg.png : retouched brushed-gold Javry Gold Saturator front panel
 #                    (rack ears / slots / hex screws / black bezels / printed
 #                     LED scale + labels / green backlit LCD glass / gunmetal

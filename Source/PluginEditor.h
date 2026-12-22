@@ -11,7 +11,7 @@
 //==============================================================================
 /**
     The editor: "Javry Gold Saturator" - 1U brushed-gold rack faceplate in the
-    spirit of the Lavry Gold AD122-96 MX (design grid 2048 x 186, resizable
+    spirit of the Lavry Gold AD122-96 MX (design grid 2048 x 256, resizable
     with locked aspect ratio).
 
     Resources/panel_bg.png holds all the static photo-real hardware: gold
@@ -30,8 +30,9 @@
             line 2: "48.0kHz 8xOS 64BIT EQ-L"   (sample rate / OS / 64-bit / EQ-loudness)
       - the single SATURATION rotary knob (0.0 .. +12.0 dB): the knob body is
         in the background photo, this editor draws the ivory pointer at the
-        exact pointer angle (135 deg = 0.0 dB -> 270 deg = +6 dB -> 405 deg =
-        +12.0 dB).  Drag / mouse wheel to adjust, double-click resets to 0.0 dB.
+        exact pointer angle (photo tick marks: 0 dB = 129.3 deg -> +6 dB =
+        270.0 deg (top tick) -> +12.0 dB = 411.3 deg, 13 ticks = 1 dB each).
+        Drag / mouse wheel to adjust, double-click resets to 0.0 dB.
         Hovering never moves the pointer or highlights anything.
 */
 class JavryGoldAudioProcessorEditor final : public juce::AudioProcessorEditor,
@@ -76,56 +77,58 @@ private:
     float designScale() const noexcept { return (float) getWidth() / (float) kDesignWidth; }
 
     //==============================================================================
-    // Design grid (2048 x 186 = 1U 19" rack front, identical to panel_bg.png)
+    // Design grid (2048 x 256 = the retouched photo-real faceplate, identical to panel_bg.png)
     static constexpr int   kDesignWidth   = 2048;
-    static constexpr int   kDesignHeight  = 186;
+    static constexpr int   kDesignHeight  = 256;
     static constexpr int   kDefaultWidth  = 1536;        // 0.75x of the design grid
-    static constexpr int   kDefaultHeight = 139;
+    static constexpr int   kDefaultHeight = 192;
 
     // ---- 37-segment LED level meter (two rows: LEFT / RIGHT) ----------------
+    // measured on the photo: first LED centre (302.21, 90.0), pitch 21.473 px
     static constexpr int   kNumSegs  = 37;
-    static constexpr float kLedX0    = 301.04f;          // first LED centre
-    static constexpr float kLedDx    = 21.544f;          // LED pitch
-    static constexpr float kLedY1    = 58.54f;           // LEFT row
-    static constexpr float kLedY2    = 121.98f;          // RIGHT row
-    static constexpr float kLedR     = 6.9f;             // lens radius
-    static constexpr float kMeterX0  = 170.0f;           // repaint region (design px)
-    static constexpr float kMeterY0  = 31.0f;
-    static constexpr float kMeterW   = 924.0f;
-    static constexpr float kMeterH   = 116.0f;
+    static constexpr float kLedX0    = 302.21f;          // first LED centre
+    static constexpr float kLedDx    = 21.473f;          // LED pitch
+    static constexpr float kLedY1    = 90.0f;            // LEFT row
+    static constexpr float kLedY2    = 167.55f;          // RIGHT row
+    static constexpr float kLedR     = 7.6f;             // lens radius
+    static constexpr float kMeterX0  = 285.0f;           // repaint region (design px)
+    static constexpr float kMeterY0  = 72.0f;
+    static constexpr float kMeterW   = 810.0f;
+    static constexpr float kMeterH   = 114.0f;
 
     // ---- 6 status LEDs -------------------------------------------------------
     static constexpr int   kNumStatus = 6;
-    static constexpr float kStatusX  = 1141.17f;
-    static constexpr float kStatusR  = 8.02f;
-    static constexpr float kStatusY[kNumStatus] = { 34.46f, 57.56f, 80.67f, 102.20f, 122.96f, 145.47f };
-    static constexpr float kStatusX0 = 1115.0f;
-    static constexpr float kStatusY0 = 24.0f;
-    static constexpr float kStatusW  = 92.0f;
-    static constexpr float kStatusH  = 144.0f;
+    static constexpr float kStatusX  = 1141.5f;
+    static constexpr float kStatusR  = 7.2f;
+    static constexpr float kStatusY[kNumStatus] = { 56.5f, 84.5f, 112.5f, 140.5f, 168.5f, 195.5f };
+    static constexpr float kStatusX0 = 1118.0f;
+    static constexpr float kStatusY0 = 34.0f;
+    static constexpr float kStatusW  = 48.0f;
+    static constexpr float kStatusH  = 184.0f;
 
-    // ---- green backlit dot-matrix LCD ---------------------------------------
-    static constexpr float kLcdX     = 1226.45f;
-    static constexpr float kLcdY     = 50.91f;
-    static constexpr float kLcdW     = 391.21f;
-    static constexpr float kLcdH     = 66.57f;
-    static constexpr float kL1Pitch  = 4.2f;
-    static constexpr float kL1Dot    = 3.35f;
-    static constexpr float kL1Y      = 57.9f;
+    // ---- green backlit dot-matrix LCD (glass interior x 1232..1611, y 84..162) ----
+    static constexpr float kLcdX     = 1232.0f;
+    static constexpr float kLcdY     = 84.0f;
+    static constexpr float kLcdW     = 379.0f;
+    static constexpr float kLcdH     = 78.0f;
+    static constexpr float kL1Pitch  = 4.15f;
+    static constexpr float kL1Dot    = 3.55f;
+    static constexpr float kL1Y      = 95.0f;
     static constexpr float kL2Pitch  = 2.5f;
-    static constexpr float kL2Dot    = 2.0f;
-    static constexpr float kL2Y      = 91.6f;
+    static constexpr float kL2Dot    = 2.15f;
+    static constexpr float kL2Y      = 133.2f;
 
-    // ---- single SATURATION rotary knob --------------------------------------
-    static constexpr float kKnobCX     = 1767.3f;
-    static constexpr float kKnobCY     = 112.0f;
-    static constexpr float kKnobRadius = 42.0f;
+    // ---- single SATURATION rotary knob (photo: centre 1767.54, 144.32) ------
+    static constexpr float kKnobCX     = 1767.54f;
+    static constexpr float kKnobCY     = 144.32f;
+    static constexpr float kKnobRadius = 52.5f;
     static constexpr float kKnobBox    = 120.0f;        // component box around the knob
-    static constexpr float kPtrR1      = 9.0f;
+    static constexpr float kPtrR1      = 9.5f;
     static constexpr float kPtrR2      = 34.0f;
-    static constexpr float kPtrW       = 3.0f;
-    static constexpr float kDialMinDeg = 135.0f;        // 0.0 dB (lower-left)
-    static constexpr float kDialMaxDeg = 405.0f;        // +12.0 dB (lower-right), 270 deg sweep
+    static constexpr float kPtrW       = 3.2f;
+    static constexpr float kDialMinDeg = 129.3f;        // 0.0 dB (lower-left, tick 0)
+    static constexpr float kDialMaxDeg = 411.3f;        // +12.0 dB (lower-right, tick 12), 282 deg sweep
+                                                        // 13 photo ticks = 1 dB each, +6 dB at 270 deg (top)
 
     // ---- LED ballistics ---------------------------------------------------------
     static constexpr float kLedFallTauSec    = 0.085f;   // residual afterglow

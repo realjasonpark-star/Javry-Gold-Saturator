@@ -161,12 +161,12 @@ JavryGoldAudioProcessorEditor::JavryGoldAudioProcessorEditor (JavryGoldAudioProc
     satAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
         processorRef.apvts, JavryGoldAudioProcessor::paramSaturation, *satKnob);
 
-    // ---- resizable with locked aspect ratio (2048 : 186, the 1U faceplate) -------
+    // ---- resizable with locked aspect ratio (2048 : 256, the photo faceplate) ----
     aspectConstrainer = std::make_unique<juce::ComponentBoundsConstrainer>();
     aspectConstrainer->setFixedAspectRatio ((double) kDesignWidth / (double) kDesignHeight);
     setConstrainer (aspectConstrainer.get());
     setResizable (true, true);
-    setResizeLimits (1024, 93, 3072, 279);
+    setResizeLimits (1024, 128, 3072, 384);
 
     setOpaque (true);
     setSize (kDefaultWidth, kDefaultHeight);
@@ -311,7 +311,7 @@ void JavryGoldAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colours::black);
     g.fillRect (0.0f, 0.0f, (float) kDesignWidth, (float) kDesignHeight);
 
-    // photo-real 1U faceplate (2048 x 186 native design grid)
+    // photo-real 1U faceplate (2048 x 256 native design grid)
     g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
     g.drawImage (backgroundImage, 0, 0, kDesignWidth, kDesignHeight,
                  0, 0, backgroundImage.getWidth(), backgroundImage.getHeight());
