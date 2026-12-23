@@ -4,9 +4,9 @@
 > 8x half-band FIR oversampling · ISO 226 equal-loudness auto-gain · 1U brushed-gold rack UI
 > Windows x64 VST3 / Standalone · JUCE 8.0.4 · C++20
 
-재선님의 VST3 플러그인 **Javry Gold Saturator** (6차 배음·빠른 LED·문구 수정 빌드)입니다.
-Lavry Gold AD122-96 MX 1U 랙 전면 패널 사진을 1:1 오마주한 **브러시드 아노다이징 골드** 패널에,
-오른쪽에 **SATURATION 노브 단 1개(0.0 ~ +12.0 dB)**, 왼쪽에 **37단계 듀얼 LED 레벨 미터(LEFT/RIGHT)**,
+재선님의 VST3 플러그인 **Javry Gold Saturator** (7차: 시그니처 UI · 6차 배음·빠른 LED 빌드)입니다.
+Lavry Gold AD122-96 MX 1U 랙 전면 패널을 1:1 오마주한 **브러시드 아노다이징 골드** 패널에,
+왼쪽에 드로잉 초상화 스케치, 가운데 **SATURATION 노브 단 1개(0.0 ~ +12.0 dB)**, 왼쪽에 **30단계 듀얼 LED 레벨 미터(LEFT/RIGHT)**,
 가운데에 **상태 LED 6개**와 **녹색 백라이트 도트매트릭스 LCD**를 배치했습니다.
 DSP는 64-bit `double` 회로 수식 모델 + 8x 오버샘플링 + H2~H6 6차 배음 소프트 새추레이션 + ISO 226 등청감 보정 오토 게인으로 설계했습니다.
 
@@ -26,26 +26,25 @@ DSP는 64-bit `double` 회로 수식 모델 + 8x 오버샘플링 + H2~H6 6차 �
 | 레이턴시 | 8x: **224 샘플** (44.1k 5.08 ms / 48k 4.67 ms) · 4x: 192 (2.18 / 2.00 ms) · 2x: 128 (0.73 / 0.67 ms) · 1x: 0 |
 | 안티에일리어싱 | 하프밴드 FIR 257탭 · Kaiser β=10.5 · 스톱밴드 ≤ −107.5 dB · 측정 폴드백 억제 **102.8–121.0 dB** |
 | 검증 | C++ DSP 테스트 **151 / 151 통과** (Zig Clang 22, JUCE 헤더 컴파일 오류 0 · 경고 0) |
-| 상태 | 6차 개정 완료 · GitHub `main` 푸시 → Actions Windows VST3 빌드 |
+| 상태 | 7차(시그니처 UI) 개정 완료 · GitHub `main` 푸시 → Actions Windows VST3 빌드 |
 
 ---
 
 ## 2. UI 구성 (디자인 그리드 2048 × 256, 실사 골드 1U 전면 패널 사진 기반)
 
-배경(`Resources/panel_bg.png`, 2048×256 RGB)은 골드 1U 전면 패널 **실사 사진**을 리터칭한 것입니다.
-브러시드 골드 질감·랙 이어/장착 슬롯·육각 나사·`MASTER ANALOG SATURATION` / `FeelGhood Music` /
-`Jasonpark` 스크립트 로고·인쇄 문구는 그대로 살리고, **실시간 요소 자리만 비워** 두었습니다 —
-꺼진 LED 홈 37×2 + 상태 LED 6개, 깨끗한 녹색 백라이트 LCD, 포인터 없는 블랙 메탈 노브 캡.
+배경(`Resources/panel_bg.png`, 2048×256 RGB)은 **시그니처 골드 1U 전면 패널 사진**을 리터칭한 것입니다.
+브러시드 골드 질감·랙 이어/장착 슬롯·육각 나사·왼쪽 드로잉 초상화 스케치·
+`Master Analog Saturation` 필기체·`FEELGHOODMUSIC.` 헤더·`JasonPark` 스크립트 로고·인쇄 문구는 그대로 살리고,
+**실시간 요소 자리만 비워** 두었습니다 —
+꺼진 LED 홈 30×2 + 상태 LED 6개, 깨끗한 녹색 백라이트 LCD, 포인터 없는 블랙 메탈 노브 캡.
 에디터는 창 크기를 바꿔도 2048:256 비율이 고정됩니다(기본 1536×192, 범위 1024–3072 폭).
-사진 리터칭 내역: 중복 `-45` 눈금 → `-40`, 중복 `-23`·누락 `-20` 정리(`-23, -22, -21, -20, -19`),
-상태 LED 라벨 `44864` → `44/88`, 노브 라벨 `+2`/`+8` → `+3`/`+9`(해당 1 dB 눈금 위치로 이동),
-우측 골드 패널의 스파클 워터마크 제거, **6차: 왼쪽 헤더 `MASTER ANALOG SATURATION CONVERTER` →
-`MASTER ANALOG SATURATION` (`CONVERTER` 제거, 행 기준 브러시드 골드 질감으로 메움)**,
-**LCD 위 `GOLD SATURATOR` → `FeelGhood Music` (원본과 같은 진한 다크 브라운 엥그레이브 인쇄로 렌더)**.
-기존 에디터 좌표(2048×256)는 변경하지 않았습니다.
+사진 리터칭 내역(7차 시그니처 UI): 켜진 LED·상태 LED·노브 화이트 포인터·LCD 도트 문자 제거,
+LED 눈금 중복 `-23` → `-22` (`-∞, -55, -50, -45, -25, -24, -23, -22, -21, … -1, 0`),
+노브의 잘못된 `+2`/`+8` 라벨 제거(정확한 `+3`/`+9` 는 각 3 dB·9 dB 눈금에 이미 인쇄),
+오른쪽 아래 별 워터마크 제거. 모든 실시간 좌표를 새 사진에서 실측해 1 px 이내로 재매칭했습니다.
 
 ### 왼쪽 — 듀얼 LED 레벨 미터 (LEFT / RIGHT)
-- 사진과 동일한 37단계 눈금: `-∞, -55, -50, -45, -40, -35, -30, -29, -28, … -2, -1, 0`
+- 사진과 동일한 30단계 눈금: `-∞, -55, -50, -45, -25, -24, -23, -22, -21, … -2, -1, 0`
   (초록 `-∞ ~ -11` · 노랑 `-10 ~ -7` · 빨강 `-6 ~ 0 dBFS`)
 - `0 dBFS = 0.00 dB` 기준 (실효 피크 보간으로 ±0.05 dB 정확도)
 - **빠른 아날로그 피크 LED 발라스틱스 (6차 개선)**
@@ -192,11 +191,11 @@ Javry_Gold_Saturator/
 ├─ ci/build_windows.ps1           GitHub Actions(Windows)용 빌드·패키징 스크립트 (VS 2019/2022/2026 자동 감지)
 ├─ build_vst3.bat                 로컬 Windows 더블클릭 빌드 도우미
 ├─ .github/workflows/build-vst3.yml
-├─ Resources/panel_bg.png         골드 1U 전면 패널 실사 배경 (2048×256 RGB, 6차 문구 리터칭 완료)
+├─ Resources/panel_bg.png         시그니처 골드 1U 전면 패널 배경 (2048×256 RGB, 7차 리터칭 완료)
 ├─ Source/
 │   ├─ JavryGoldDsp.h             핵심 DSP (JUCE 무관, 64-bit double, 테스트와 공유)
 │   ├─ PluginProcessor.h / .cpp   APVTS 파라미터 · 레이턴시 보고 · 상태/미터 getter
-│   └─ PluginEditor.h / .cpp      1U 골드 에디터 · 37×2 LED 미터(60 Hz) · 상태 LED · 도트매트릭스 LCD · 노브
+│   └─ PluginEditor.h / .cpp      1U 골드 에디터 · 30×2 LED 미터(60 Hz) · 상태 LED · 도트매트릭스 LCD · 노브
 ├─ tests/dsp_test.cpp             수치 검증 스위트 (151개 체크)
 └─ README.md
 ```

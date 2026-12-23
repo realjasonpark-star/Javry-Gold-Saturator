@@ -20,8 +20,8 @@
     dark gunmetal rotary knob.
 
     Everything live is drawn here on top of that photo:
-      - dual 37-segment LED level meters (LEFT / RIGHT): -inf, -55, -50, -45,
-        -40, -35, -30 ... -1, 0 dBFS with green -> yellow -> red zones,
+      - dual 30-segment LED level meters (LEFT / RIGHT): -inf, -55, -50, -45,
+        -25, -24, ... -1, 0 dBFS with green -> yellow -> red zones,
         near-instant analog attack (tau 0.3 ms), fast release (20 dB in
         180 ms) and a 0.75 s peak hold, polled at 60 Hz with a lock-free
         atomic transient latch (no missed peaks, no sluggish LED afterglow);
@@ -75,6 +75,30 @@ private:
     void paintMeters (juce::Graphics&) const;
     void paintStatus (juce::Graphics&) const;
 
+    /** LED meter scale printed on the faceplate (30 segments): segment 0 is the
+        "-infinity" LED (lit from -70 dBFS up); segments 1..29 are -55, -50,
+        -45, -25, -24, ... -1, 0 dBFS.  UI-side copy (the DSP header keeps its
+        own 37-segment Lavry table untouched). */
+    static double meterThresholdDb (int seg) noexcept
+    {
+        static constexpr double tbl[kNumSegs] = {
+            -70.0,
+            -55.0, -50.0, -45.0,
+            -25.0, -24.0, -23.0, -22.0, -21.0, -20.0,
+            -19.0, -18.0, -17.0, -16.0, -15.0, -14.0, -13.0, -12.0, -11.0,
+            -10.0, -9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0
+        };
+        return tbl[juce::jlimit (0, kNumSegs - 1, seg)];
+    }
+
+    /** 0 = green (-inf .. -11 dB), 1 = yellow (-10 .. -7 dB), 2 = red (-6 .. 0 dB). */
+    static int meterZone (int seg) noexcept
+    {
+        if (seg <= 18) return 0;   // -inf .. -11
+        if (seg <= 22) return 1;   // -10 .. -7
+        return 2;                  // -6 .. 0
+    }
+
     float designScale() const noexcept { return (float) getWidth() / (float) kDesignWidth; }
 
     //==============================================================================
@@ -84,30 +108,30 @@ private:
     static constexpr int   kDefaultWidth  = 1536;        // 0.75x of the design grid
     static constexpr int   kDefaultHeight = 192;
 
-    // ---- 37-segment LED level meter (two rows: LEFT / RIGHT) ----------------
-    // measured on the photo: first LED centre (302.21, 90.0), pitch 21.473 px
-    static constexpr int   kNumSegs  = 37;
-    static constexpr float kLedX0    = 302.21f;          // first LED centre
-    static constexpr float kLedDx    = 21.473f;          // LED pitch
-    static constexpr float kLedY1    = 90.0f;            // LEFT row
-    static constexpr float kLedY2    = 167.55f;          // RIGHT row
+    // ---- 30-segment LED level meter (two rows: LEFT / RIGHT) ----------------
+    // measured on the signature faceplate: first LED centre (452.3, 90.2), pitch 21.467 px
+    static constexpr int   kNumSegs  = 30;
+    static constexpr float kLedX0    = 452.3f;           // first LED centre
+    static constexpr float kLedDx    = 21.467f;          // LED pitch
+    static constexpr float kLedY1    = 90.2f;            // LEFT row
+    static constexpr float kLedY2    = 167.6f;           // RIGHT row
     static constexpr float kLedR     = 7.6f;             // lens radius
-    static constexpr float kMeterX0  = 285.0f;           // repaint region (design px)
-    static constexpr float kMeterY0  = 72.0f;
-    static constexpr float kMeterW   = 810.0f;
-    static constexpr float kMeterH   = 114.0f;
+    static constexpr float kMeterX0  = 424.0f;           // repaint region (design px)
+    static constexpr float kMeterY0  = 68.0f;
+    static constexpr float kMeterW   = 680.0f;
+    static constexpr float kMeterH   = 120.0f;
 
     // ---- 6 status LEDs -------------------------------------------------------
     static constexpr int   kNumStatus = 6;
     static constexpr float kStatusX  = 1141.5f;
     static constexpr float kStatusR  = 7.2f;
-    static constexpr float kStatusY[kNumStatus] = { 56.5f, 84.5f, 112.5f, 140.5f, 168.5f, 195.5f };
+    static constexpr float kStatusY[kNumStatus] = { 57.5f, 85.5f, 113.5f, 140.5f, 168.5f, 196.5f };
     static constexpr float kStatusX0 = 1118.0f;
     static constexpr float kStatusY0 = 34.0f;
     static constexpr float kStatusW  = 48.0f;
     static constexpr float kStatusH  = 184.0f;
 
-    // ---- green backlit dot-matrix LCD (glass interior x 1232..1611, y 84..162) ----
+    // ---- green backlit dot-matrix LCD (glass interior x 1232..1609, y 85..160) ----
     static constexpr float kLcdX     = 1232.0f;
     static constexpr float kLcdY     = 84.0f;
     static constexpr float kLcdW     = 379.0f;
@@ -117,18 +141,18 @@ private:
     static constexpr float kL1Y      = 95.0f;
     static constexpr float kL2Pitch  = 2.5f;
     static constexpr float kL2Dot    = 2.15f;
-    static constexpr float kL2Y      = 133.2f;
+    static constexpr float kL2Y      = 132.8f;
 
-    // ---- single SATURATION rotary knob (photo: centre 1767.54, 144.32) ------
-    static constexpr float kKnobCX     = 1767.54f;
-    static constexpr float kKnobCY     = 144.32f;
+    // ---- single SATURATION rotary knob (photo: centre 1767.0, 143.7) --------
+    static constexpr float kKnobCX     = 1767.0f;
+    static constexpr float kKnobCY     = 143.7f;
     static constexpr float kKnobRadius = 52.5f;
     static constexpr float kKnobBox    = 120.0f;        // component box around the knob
     static constexpr float kPtrR1      = 9.5f;
     static constexpr float kPtrR2      = 34.0f;
     static constexpr float kPtrW       = 3.2f;
-    static constexpr float kDialMinDeg = 129.3f;        // 0.0 dB (lower-left, tick 0)
-    static constexpr float kDialMaxDeg = 411.3f;        // +12.0 dB (lower-right, tick 12), 282 deg sweep
+    static constexpr float kDialMinDeg = 129.1f;        // 0.0 dB (lower-left, tick 0)
+    static constexpr float kDialMaxDeg = 411.2f;        // +12.0 dB (lower-right, tick 12), 282.1 deg sweep
                                                         // 13 photo ticks = 1 dB each, +6 dB at 270 deg (top)
 
     // ---- LED ballistics ---------------------------------------------------------

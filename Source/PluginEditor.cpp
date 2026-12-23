@@ -213,7 +213,7 @@ void JavryGoldAudioProcessorEditor::timerCallback()
     {
         for (int seg = 0; seg < kNumSegs; ++seg)
         {
-            const double thr = jjavry::meterSegmentThresholdDb (seg);
+            const double thr = meterThresholdDb (seg);
             float target = 0.0f;
             if ((double) lvl[ch] >= thr)
                 target = 1.0f;
@@ -382,14 +382,14 @@ void JavryGoldAudioProcessorEditor::paintMeters (juce::Graphics& g) const
 
         for (int seg = 0; seg < kNumSegs; ++seg)
         {
-            const int zone = jjavry::meterSegmentZone (seg);
+            const int zone = meterZone (seg);
             const juce::Colour col = (zone == 0) ? kSegGreen : (zone == 1) ? kSegYellow : kSegRed;
             paintMeterLed (g, { kLedX0 + kLedDx * (float) seg, y }, col, ledLit[(size_t) ch][(size_t) seg]);
         }
     }
 }
 
-/** 37-segment LED lens: dark glass when unlit; coloured glow + glossy lens
+/** 30-segment LED lens: dark glass when unlit; coloured glow + glossy lens
     when lit (level 0..1 cross-fades, so the afterglow fades smoothly). */
 void JavryGoldAudioProcessorEditor::paintMeterLed (juce::Graphics& g, juce::Point<float> c,
                                                    juce::Colour col, float level) const
