@@ -96,7 +96,7 @@ JavryGoldAudioProcessorEditor::KnobSlider::KnobSlider()
 {
     // JUCE rotary angles: radians clockwise from 12 o'clock.  Our pointer
     // angles are atan2-style (0 deg = +x, 90 deg = down), so add 90 degrees.
-    setRotaryParameters (degToRad (kDialMinDeg + 90.0f), degToRad (kDialMaxDeg + 90.0f), true);
+    setRotaryParameters (degToRad (dialAngleDeg (0.0f) + 90.0f), degToRad (dialAngleDeg (12.0f) + 90.0f), true);
     setMouseDragSensitivity (200);
     setWantsKeyboardFocus (false);
     setScrollWheelEnabled (true);              // mouse wheel adjusts the value
@@ -113,7 +113,7 @@ void JavryGoldAudioProcessorEditor::KnobSlider::paint (juce::Graphics& g)
     const float vmin = (float) getMinimum();
     const float vmax = (float) getMaximum();
     const float t = juce::jlimit (0.0f, 1.0f, ((float) getValue() - vmin) / juce::jmax (1.0e-6f, vmax - vmin));
-    const float ang = degToRad (kDialMinDeg + (kDialMaxDeg - kDialMinDeg) * t);
+    const float ang = degToRad (dialAngleDeg (vmin + (vmax - vmin) * t));
     const float dx = std::cos (ang), dy = std::sin (ang);
 
     const float len = (kPtrR2 - kPtrR1) * k;
@@ -161,12 +161,12 @@ JavryGoldAudioProcessorEditor::JavryGoldAudioProcessorEditor (JavryGoldAudioProc
     satAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
         processorRef.apvts, JavryGoldAudioProcessor::paramSaturation, *satKnob);
 
-    // ---- resizable with locked aspect ratio (2048 : 256, the photo faceplate) ----
+    // ---- resizable with locked aspect ratio (1408 : 704 = 2.0, the 2U faceplate) ----
     aspectConstrainer = std::make_unique<juce::ComponentBoundsConstrainer>();
     aspectConstrainer->setFixedAspectRatio ((double) kDesignWidth / (double) kDesignHeight);
     setConstrainer (aspectConstrainer.get());
     setResizable (true, true);
-    setResizeLimits (1024, 128, 3072, 384);
+    setResizeLimits (480, 240, 2112, 1056);
 
     setOpaque (true);
     setSize (kDefaultWidth, kDefaultHeight);
@@ -317,7 +317,7 @@ void JavryGoldAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colours::black);
     g.fillRect (0.0f, 0.0f, (float) kDesignWidth, (float) kDesignHeight);
 
-    // photo-real 1U faceplate (2048 x 256 native design grid)
+    // photo-real 2U faceplate (1408 x 704 native design grid, 2:1)
     g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
     g.drawImage (backgroundImage, 0, 0, kDesignWidth, kDesignHeight,
                  0, 0, backgroundImage.getWidth(), backgroundImage.getHeight());
@@ -331,21 +331,24 @@ void JavryGoldAudioProcessorEditor::paint (juce::Graphics& g)
 void JavryGoldAudioProcessorEditor::paintLcd (juce::Graphics& g) const
 {
     // both lines are centred inside the LCD glass
-    const auto centredX = [] (int numChars, float pitch, float dot)
+    const auto centredX = [] (int numChars, float pitchX, float dotW)
     {
-        const float total = (float) (6 * numChars - 2) * pitch + dot;
+        const float total = (float) (6 * numChars - 2) * pitchX + dotW;
         return kLcdX + (kLcdW - total) * 0.5f;
     };
 
-    drawDotText (g, lcdLine1, centredX (lcdLine1.length(), kL1Pitch, kL1Dot), kL1Y, kL1Pitch, kL1Dot, kLcdInk);
-    drawDotText (g, lcdLine2, centredX (lcdLine2.length(), kL2Pitch, kL2Dot), kL2Y, kL2Pitch, kL2Dot, kLcdInk);
+    drawDotText (g, lcdLine1, centredX (lcdLine1.length(), kL1PitchX, kL1DotW), kL1Y,
+                 kL1PitchX, kL1PitchY, kL1DotW, kL1DotH, kLcdInk);
+    drawDotText (g, lcdLine2, centredX (lcdLine2.length(), kL2PitchX, kL2DotW), kL2Y,
+                 kL2PitchX, kL2PitchY, kL2DotW, kL2DotH, kLcdInk);
 }
 
 void JavryGoldAudioProcessorEditor::drawDotText (juce::Graphics& g, const juce::String& text,
-                                                 float x0, float y0, float pitch, float dot,
+                                                 float x0, float y0,
+                                                 float pitchX, float pitchY, float dotW, float dotH,
                                                  juce::Colour colour) const
 {
-    const float corner = dot * 0.28f;
+    const float corner = juce::jmin (dotW, dotH) * 0.28f;
     g.setColour (colour);
 
     int ci = 0;
@@ -362,9 +365,9 @@ void JavryGoldAudioProcessorEditor::drawDotText (juce::Graphics& g, const juce::
                 {
                     if (((bits >> (4 - c)) & 1u) != 0u)
                     {
-                        const float x = x0 + (float) (ci * 6 + c) * pitch;
-                        const float y = y0 + (float) r * pitch;
-                        g.fillRoundedRectangle (x, y, dot, dot, corner);
+                        const float x = x0 + (float) (ci * 6 + c) * pitchX;
+                        const float y = y0 + (float) r * pitchY;
+                        g.fillRoundedRectangle (x, y, dotW, dotH, corner);
                     }
                 }
             }
